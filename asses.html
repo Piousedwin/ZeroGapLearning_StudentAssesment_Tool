@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathfinder Assessment Trial</title>
+    <style>
+        body { font-family: sans-serif; padding: 40px; line-height: 1.6; max-width: 800px; margin: auto; background: #f4f4f4; }
+        .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .hidden { display: none; }
+        .timer { font-weight: bold; color: #d9534f; float: right; }
+        .options button { display: block; width: 100%; margin: 10px 0; padding: 10px; text-align: left; cursor: pointer; border: 1px solid #ddd; border-radius: 4px; background: #fff; }
+        .options button:hover { background: #f0f0f0; }
+        .locked { text-align: center; color: #777; }
+    </style>
+</head>
+<body>
+
+<div id="app" class="card">
+    <div id="intro-screen">
+        <h2>Select Your Career Path</h2>
+        <p>This exam will test your logic, aptitude, and creativity. You have 25 minutes for 35 questions.</p>
+        <select id="path-select">
+            <option value="Engineering">Engineering (Web, App, Elixir, DevOps)</option>
+            <option value="Visual">Visual Arts (UI/UX, 3D, Motion)</option>
+            <option value="AI-Data">AI & Data Science</option>
+            <option value="Game">Gaming (Dev, Design, QA)</option>
+        </select>
+        <br><br>
+        <button onclick="startExam()">Start Assessment</button>
+    </div>
+
+    <div id="exam-screen" class="hidden">
+        <div class="timer">Time Left: <span id="time-display">25:00</span></div>
+        <h3 id="question-text">Question Loading...</h3>
+        <div id="options-container" class="options"></div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2>Assessment Complete</h2>
+        <p id="feedback-text"></p>
+        <div id="behavioral-data" style="font-size: 0.8em; color: #666; margin-top: 20px;"></div>
+    </div>
+</div>
+
+<script>
+    // Configuration
+    const EXAM_TIME_LIMIT = 25 * 60; // 25 minutes in seconds
+    const LOCKOUT_DAYS = 7;
+    
+    // Sample Questions (Expand this to 35 for your full trial)
+    const questions = [
+        { q: "If all A are B, and all B are C, then all A are C.", options: ["True", "False", "Not enough info"], correct: 0, type: "Logic" },
+        { q: "Which number comes next: 2, 4, 8, 16, ...?", options: ["20", "24", "32", "64"], correct: 2, type: "Aptitude" },
+         { q: "If 'RED' is coded as 672, how is 'BED' coded?", options: ["276", "272", "572", "172"], correct: 1, type: "Logic" },
+
+    { q: "A is the father of B, but B is not the son of A. What is B?", options: ["Cousin", "Daughter", "Nephew"], correct: 1, type: "Logic" },
+
+    { q: "Find the odd one out: Java, Python, HTML, C++.", options: ["Java", "Python", "HTML", "C++"], correct: 2, type: "Logic" },
+
+    { q: "In a family, there are 2 fathers, 2 sons, and 1 grandson. What is the minimum number of people?", options: ["5", "4", "3", "2"], correct: 2, type: "Logic" },
+
+    { q: "If North becomes South-East, what does West become?", options: ["North-East", "South-West", "East"], correct: 0, type: "Logic" },
+
+    { q: "A clock shows 3:15. If the minute hand points East, where does the hour hand point?", options: ["East", "South", "North-East"], correct: 0, type: "Logic" },
+
+    { q: "Which letter comes next: Z, X, V, T, ...?", options: ["S", "R", "Q", "P"], correct: 1, type: "Logic" },
+
+    { q: "If 1=5, 2=25, 3=125, 4=625, then 5=?", options: ["3125", "1", "555", "25"], correct: 1, type: "Logic" },
+
+
+
+    // Critical Thinking (8 Questions)
+
+    { q: "A study says 100% of people who eat bread eventually die. This logic is:", options: ["Sound", "Flawed Correlation", "Proof of bread danger"], correct: 1, type: "Critical" },
+
+    { q: "If a plane crashes on the border of India and Pakistan, where do they bury survivors?", options: ["India", "Pakistan", "You don't bury survivors"], correct: 2, type: "Critical" },
+
+    { q: "Which is heavier: 1kg of lead or 1kg of feathers?", options: ["Lead", "Feathers", "They are equal"], correct: 2, type: "Critical" },
+
+    { q: "A man looks at a portrait and says: 'Sons and brothers I have none, but that man's father is my father's son.' Who is in the portrait?", options: ["His Son", "His Father", "Himself"], correct: 0, type: "Critical" },
+
+    { q: "What has keys but can't open locks?", options: ["A Piano", "A Jailer", "A Skeleton"], correct: 0, type: "Critical" },
+
+    { q: "A farmer has 17 sheep; all but 9 die. How many are left?", options: ["8", "9", "17", "0"], correct: 1, type: "Critical" },
+
+    { q: "If you are running a race and you pass the person in 2nd place, what place are you in?", options: ["1st", "2nd", "3rd"], correct: 1, type: "Critical" },
+
+    { q: "Which word is spelled incorrectly in every dictionary?", options: ["Incorrectly", "Mispelled", "Dictionary"], correct: 0, type: "Critical" },
+
+
+
+    // Aptitude & Math (10 Questions)
+
+    { q: "A bat and ball cost $1.10. The bat costs $1 more than the ball. How much is the ball?", options: ["$0.10", "$0.05", "$0.15"], correct: 1, type: "Aptitude" },
+
+    { q: "If 5 machines take 5 minutes to make 5 widgets, how long for 100 machines to make 100?", options: ["100 min", "5 min", "20 min"], correct: 1, type: "Aptitude" },
+
+    { q: "Divide 30 by 1/2 and add 10. What is the result?", options: ["25", "70", "40", "15"], correct: 1, type: "Aptitude" },
+
+    { q: "A doctor gives you 3 pills and tells you to take one every half hour. How long do they last?", options: ["1.5 hours", "1 hour", "30 mins"], correct: 1, type: "Aptitude" },
+
+    { q: "A shirt is 20% off. The sale price is $80. What was the original price?", options: ["$90", "$100", "$110"], correct: 1, type: "Aptitude" },
+
+    { q: "A train moves at 60km/h. How many meters does it travel in 1 minute?", options: ["100m", "1000m", "600m"], correct: 1, type: "Aptitude" },
+
+    { q: "If 3 people can paint 3 walls in 3 hours, how many people to paint 6 walls in 6 hours?", options: ["3", "6", "12"], correct: 0, type: "Aptitude" },
+
+    { q: "A bag has 3 red and 2 blue balls. What is the probability of picking a blue one?", options: ["40%", "60%", "20%"], correct: 0, type: "Aptitude" },
+
+    { q: "If x + y = 10 and x - y = 2, what is x?", options: ["4", "6", "8", "5"], correct: 1, type: "Aptitude" },
+
+    { q: "How many months have 28 days?", options: ["1", "6", "All 12"], correct: 2, type: "Aptitude" },
+
+
+
+    // Creative & Divergent Reasoning (7 Questions)
+
+    { q: "Which shape is the 'odd one out' in terms of symmetry?", options: ["Circle", "Square", "Scalene Triangle"], correct: 2, type: "Creative" },
+
+    { q: "A brick can be used to: build a wall, anchor a boat, or stop a door. Which is the most creative use?", options: ["Building", "Anchoring", "Doorstop"], correct: 1, type: "Creative" },
+
+    { q: "Which color is traditionally associated with both 'Danger' and 'Love'?", options: ["Blue", "Red", "Yellow"], correct: 1, type: "Creative" },
+
+    { q: "If you had to design a logo for 'Fast Water', which shape suggests speed best?", options: ["Circle", "Square", "Italicized Triangle"], correct: 2, type: "Creative" },
+
+    { q: "Which of these is NOT a primary color in the RYB model?", options: ["Red", "Blue", "Green", "Yellow"], correct: 2, type: "Creative" },
+
+    { q: "In UI design, which button color usually suggests 'Delete'?", options: ["Green", "Blue", "Red"], correct: 2, type: "Creative" },
+
+    { q: "To make a small room look bigger, you should use:", options: ["Dark Colors", "Mirrors", "Large Furniture"], correct: 1, type: "Creative" }// ... add more here
+    ];
+
+    let currentQuestion = 0;
+    let score = 0;
+    let timeLeft = EXAM_TIME_LIMIT;
+    let behaviorLog = [];
+    let questionStartTime;
+
+    function checkLockout() {
+    const select = document.getElementById('path-select');
+    const options = select.options;
+
+    for (let i = 0; i < options.length; i++) {
+        const pathValue = options[i].value;
+        const lastAttempt = localStorage.getItem(`lockout_${pathValue}`);
+        
+        if (lastAttempt) {
+            const daysPassed = (Date.now() - lastAttempt) / (1000 * 60 * 60 * 24);
+            if (daysPassed < 7) {
+                options[i].text = `${options[i].text} (Locked for ${Math.ceil(7 - daysPassed)} days)`;
+                options[i].disabled = true;
+            } else {
+                // If 7 days passed, remove the lock automatically
+                localStorage.removeItem(`lockout_${pathValue}`);
+            }
+        }
+    }
+}
+
+    function startExam() {
+        document.getElementById('intro-screen').classList.add('hidden');
+        document.getElementById('exam-screen').classList.remove('hidden');
+        questionStartTime = Date.now();
+        loadQuestion();
+        startTimer();
+    }
+
+    function loadQuestion() {
+        const q = questions[currentQuestion];
+        document.getElementById('question-text').innerText = `(${currentQuestion + 1}/35) ${q.q}`;
+        const container = document.getElementById('options-container');
+        container.innerHTML = '';
+        q.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.innerText = opt;
+            btn.onclick = () => submitAnswer(i);
+            container.appendChild(btn);
+        });
+    }
+
+    function submitAnswer(index) {
+        const timeSpent = (Date.now() - questionStartTime) / 1000;
+        behaviorLog.push({ qIndex: currentQuestion, time: timeSpent, type: questions[currentQuestion].type });
+        
+        if (index === questions[currentQuestion].correct) score++;
+        
+        currentQuestion++;
+        if (currentQuestion < questions.length) {
+            questionStartTime = Date.now();
+            loadQuestion();
+        } else {
+            finishExam();
+        }
+    }
+
+    function startTimer() {
+        const timerInterval = setInterval(() => {
+            timeLeft--;
+            const mins = Math.floor(timeLeft / 60);
+            const secs = timeLeft % 60;
+            document.getElementById('time-display').innerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                finishExam();
+            }
+        }, 1000);
+    }
+
+    function finishExam() {
+    document.getElementById('exam-screen').classList.add('hidden');
+    const resultDiv = document.getElementById('result-screen');
+    resultDiv.classList.remove('hidden');
+
+    const selectedPath = document.getElementById('path-select').value;
+    const passMark = 24; 
+    const isPassed = score >= passMark;
+    const avgTime = (behaviorLog.reduce((a, b) => a + b.time, 0) / 35).toFixed(1);
+
+    let feedback = isPassed ? "Success! Path Unlocked." : `The ${selectedPath} path is now locked for 7 days.`;
+    
+    // Save lockout for THIS PATH specifically
+    if (!isPassed) {
+        localStorage.setItem(`lockout_${selectedPath}`, Date.now());
+    }
+
+    resultDiv.innerHTML = `
+        <h2>${isPassed ? '✅ Passed' : '❌ Path Locked'}</h2>
+        <p>Your Score: <strong>${score} / 35</strong></p>
+        <p>${feedback}</p>
+        <hr>
+        <p>Average Response Time: ${avgTime}s</p>
+        <p><em>You can still try other paths if you haven't failed them yet.</em></p>
+        <button onclick="location.reload()" style="background:#28a745; color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer;">Go Back to Main Menu</button>
+    `;
+}
+    checkLockout();
+</script>
+</body>
+</html>
